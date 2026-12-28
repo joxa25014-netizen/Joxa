@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Joxa Uy Jangi</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#101820;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{width:100%;height:100%;display:block;object-fit:contain}
+#joy,#fire{position:fixed;bottom:18px;border-radius:50%;border:2px solid #fff8;touch-action:none}
+#joy{left:18px;width:120px;height:120px;background:#0005}
+#fire{right:18px;width:96px;height:96px;background:#b91c1ccc;font-size:36px}
+#msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000b;text-align:center;padding:16px}
+#msg button{border:0;border-radius:14px;padding:14px 36px;font-size:21px;font-weight:900;background:#facc15}
+#msg{overflow:auto}#msg h2,#msg p{margin:6px}
+.row{display:flex;gap:8px;margin:4px}input{width:190px;border:0;border-radius:10px;padding:10px;font-size:16px;text-align:center;user-select:text;-webkit-user-select:text}
+#msg .row button{font-size:16px;padding:10px 18px}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" width="640" height="360"></canvas>
+<div id="joy"></div><button id="fire">🔫</button>
+<div id="msg"><h2 id="text">🏠 JOXA UY JANGI</h2><p>Yotiq holatda o‘yna. Ekranni surib atrofga qara.</p><button id="start">Botlar bilan</button>
+<div class="row" id="r1"><input id="name" placeholder="username" maxlength="16" autocapitalize="off"><button id="login">Kirish</button></div>
+<div class="row" id="r2" hidden><input id="friend" placeholder="do‘sting username’i" maxlength="16" autocapitalize="off"><button id="call">Duelga chaqirish</button></div>
+<div class="row"><button id="yes" hidden>Qabul qilish ⚔️</button></div></div>
+<script>
+const $=i=>document.getElementById(i),g=$('c').getContext('2d');
+const W=[[0,0,640,10],[0,350,640,10],[0,0,10,360],[630,0,10,360],[210,0,10,130],[210,200,10,160],[420,0,10,160],[420,230,10,130],[10,175,80,10],[150,175,60,10],[430,190,80,10],[570,190,60,10],[280,150,80,45]];
+let P,E,B,med,level=1,on=false,timer,jx=0,jy=0,fire=false;
+const hit=(x,y,r)=>W.some(([a,b,w,h])=>x>a-r&&x<a+w+r&&y>b-r&&y<b+h+r);
+const see=(a,b)=>{for(let k=1;k<40;k++)if(hit(a.x+(b.x-a.x)*k/40,a.y+(b.y-a.y)*k/40,1))return false;return true};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function move(a,dx,dy){if(!hit(a.x+dx,a.y,9))a.x+=dx;if(!hit(a.x,a.y+dy,9))a.y+=dy}
+function spot(){let p;do p={x:240+Math.random()*370,y:30+Math.random()*300};while(hit(p.x,p.y,14));return p}
+function reset(){
+ P={x:50,y:80,yaw:0,hp:100,dx:1,dy:0,wait:0,hurt:0};B=[];med=spot();
+ E=Array.from({length:2+level},()=>({...spot(),hp:3,wait:40+Math.random()*40,dx:-1,dy:0,a:Math.random()*7}));
+}
+function shot(a,mine){B.push({x:a.x,y:a.y,dx:a.dx*(mine?9:4),dy:a.dy*(mine?9:4),mine})}
+function face(a,b){const d=dist(a,b)||1;a.dx=(b.x-a.x)/d;a.dy=(b.y-a.y)/d}
+function step(){
+ P.dx=Math.cos(P.yaw);P.dy=Math.sin(P.yaw);
+ if(Math.hypot(jx,jy)>.15)move(P,(-jy*P.dx-jx*P.dy)*3,(-jy*P.dy+jx*P.dx)*3);
+ if(P.hurt)P.hurt--;
+ if(--P.wait<=0&&fire){
+  const t=E.find(e=>see(P,e)&&(e.x-P.x)*P.dx+(e.y-P.y)*P.dy>dist(P,e)*.995);
+  const a={x:P.x,y:P.y,dx:P.dx,dy:P.dy};if(t)face(a,t);shot(a,true);P.wait=10}
+ for(const e of E){
+  const v=see(e,P);
+  if(v){face(e,P);if(dist(e,P)>90)move(e,e.dx*1.3,e.dy*1.3);if(--e.wait<=0){shot(e,false);e.wait=Math.max(25,75-level*6)}}
+  else{if(Math.random()<.03||hit(e.x+Math.cos(e.a)*12,e.y+Math.sin(e.a)*12,9))e.a=Math.random()*7;e.dx=Math.cos(e.a);e.dy=Math.sin(e.a);move(e,e.dx,e.dy)}
+ }
+ B=B.filter(b=>{
+  for(let k=0;k<3;k++){
+   b.x+=b.dx/3;b.y+=b.dy/3;if(hit(b.x,b.y,2))return false;
+   if(b.mine){const e=E.find(e=>dist(e,b)<12);if(e){e.hp--;return false}}
+   else if(dist(P,b)<11){P.hp-=9;P.hurt=6;return false}
+  }
+  return true;
+ });
+ E=E.filter(e=>e.hp>0);
+ if(med&&dist(P,med)<16){P.hp=Math.min(100,P.hp+40);med=null}
+ draw();
+ if(P.hp<=0||!E.length){
+  clearInterval(timer);on=false;fire=false;const won=P.hp>0;level=won?level+1:1;
+  $('text').textContent=won?'Bosqich o‘tildi! 🏆':'Yutqazding 💀';$('start').textContent=won?level+'-bosqich':'Qaytadan';$('msg').style.display='flex';
+ }
+}
+function ray(cx,cy){
+ let best=999,side=0;
+ for(const [a,b,w,h] of W){
+  const x1=(a-P.x)/cx,x2=(a+w-P.x)/cx,y1=(b-P.y)/cy,y2=(b+h-P.y)/cy,nx=Math.min(x1,x2),ny=Math.min(y1,y2),n=Math.max(nx,ny),f=Math.min(Math.max(x1,x2),Math.max(y1,y2));
+  if(n<=f&&n>0&&n<best){best=n;side=nx>ny?1:0}
+ }
+ return [best,side];
+}
+const F=420;
+function draw(){
+ const cs=Math.cos(P.yaw),sn=Math.sin(P.yaw),depth=[];
+ g.fillStyle='#d6d3d1';g.fillRect(0,0,640,180);g.fillStyle='#7c5a3c';g.fillRect(0,180,640,180);
+ for(let c=0;c<320;c++){
+  const rel=Math.atan((c*2-319)/F),[d,side]=ray(Math.cos(P.yaw+rel),Math.sin(P.yaw+rel)),z=Math.max(1,d*Math.cos(rel)),h=Math.min(1200,F*32/z);depth[c]=z;
+  g.fillStyle='hsl(28,35%,'+(Math.max(20,66-z/8)-side*9)+'%)';g.fillRect(c*2,180-h/2,2,h);
+ }
+ const things=E.map(e=>({o:e,t:'e'})).concat(B.filter(b=>!b.mine).map(b=>({o:b,t:'b'})),med?[{o:med,t:'m'}]:[]);
+ for(const i of things){const x=i.o.x-P.x,y=i.o.y-P.y;i.z=x*cs+y*sn;i.s=y*cs-x*sn}
+ things.sort((a,b)=>b.z-a.z);
+ for(const i of things){
+  if(i.z<8)continue;
+  const sx=320+i.s*F/i.z,k=F/i.z;
+  g.save();g.beginPath();for(let c=0;c<320;c++)if(depth[c]>i.z)g.rect(c*2,0,2,360);g.clip();
+  const box=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(sx+x*k,180+y*k,w*k,h*k)};
+  if(i.t==='e'){box(-7,4,5,12,'#111');box(2,4,5,12,'#111');box(-9,-7,18,13,'#dc2626');box(-5,-16,10,9,'#f1c27d');box(-5,-17,10,3,'#222');box(-4,-3,8,5,'#111');box(-9,-21,i.o.hp*6,2,'#22c55e')}
+  else if(i.t==='b')box(-2,-2,4,4,'#fb923c');
+  else{box(-7,6,14,10,'#fff');box(-1.5,7,3,8,'#dc2626');box(-4,9.5,8,3,'#dc2626')}
+  g.restore();
+ }
+ g.fillStyle='#1f2937';g.fillRect(300,285,40,75);g.fillStyle='#f1c27d';g.fillRect(278,335,84,25);
+ if(P.wait>6){g.fillStyle='#fbbf24';g.beginPath();g.arc(320,272,17,0,7);g.fill()}
+ g.fillStyle='#fff';g.fillRect(310,179,20,2);g.fillRect(319,170,2,20);
+ if(P.hurt){g.fillStyle='#ef444455';g.fillRect(0,0,640,360)}
+ g.fillStyle='#000a';g.fillRect(500,10,130,74);g.fillStyle='#d6b48c';for(const [a,b,w,h] of W)g.fillRect(501+a/5,11+b/5,Math.max(1,w/5),Math.max(1,h/5));
+ g.fillStyle='#ef4444';for(const e of E)g.fillRect(499+e.x/5,9+e.y/5,4,4);
+ g.strokeStyle=g.fillStyle='#38bdf8';g.fillRect(499+P.x/5,9+P.y/5,5,5);g.beginPath();g.moveTo(501+P.x/5,11+P.y/5);g.lineTo(501+P.x/5+cs*12,11+P.y/5+sn*12);g.stroke();
+ g.fillStyle='#000a';g.fillRect(14,14,250,22);g.fillStyle='#fff';g.font='bold 13px system-ui';g.fillText('❤️ '+Math.max(0,P.hp)+'   Dushman: '+E.length+'   '+level+'-bosqich',20,30);
+}
+let look=null;
+function drag(el,shoots){
+ el.addEventListener('pointerdown',e=>{el.setPointerCapture(e.pointerId);look={id:e.pointerId,x:e.clientX};if(shoots)fire=true});
+ el.addEventListener('pointermove',e=>{if(look&&look.id===e.pointerId){P.yaw+=(e.clientX-look.x)*.007;look.x=e.clientX;if(!on&&!D)draw()}});
+ for(const n of['pointerup','pointercancel'])el.addEventListener(n,e=>{if(shoots)fire=false;if(look&&look.id===e.pointerId)look=null});
+}
+$('start').onclick=()=>{reset();$('msg').style.display='none';on=true;clearInterval(timer);timer=setInterval(step,33)};
+const joy=$('joy'),f=$('fire');
+function aim(e){const r=joy.getBoundingClientRect(),x=(e.clientX-r.left)/60-1,y=(e.clientY-r.top)/60-1,d=Math.max(1,Math.hypot(x,y));jx=x/d;jy=y/d}
+joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);aim(e)};joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))aim(e)};
+joy.onpointerup=joy.onpointercancel=()=>{jx=jy=0};
+drag($('c'),false);drag(f,true);
+let peer,conn,D=null,me=0,loop2;
+const say=t=>$('text').textContent=t;
+const clean=v=>v.toLowerCase().replace(/[^a-z0-9]/g,'');
+const born=i=>({x:i?590:50,y:i?300:60,yaw:i?Math.PI:0,hp:100,dx:i?-1:1,dy:0,wait:0,hurt:0});
+const remote={jx:0,jy:0,fire:false,yaw:Math.PI};
+function view(){P=D.p[me];E=[{...D.p[1-me],hp:Math.ceil(D.p[1-me].hp/34)}];B=D.b.map(b=>({...b,mine:b.o===me}));med=null;draw();
+ g.fillStyle='#000a';g.fillRect(14,14,300,22);g.fillStyle='#fff';g.fillText('❤️ '+Math.max(0,P.hp)+'   '+D.n[me]+' '+D.s[me]+' : '+D.s[1-me]+' '+D.n[1-me],20,30);
+ if(D.end){say(D.s[me]>=5?'Yutding! 🏆':'Yutqazding 💀');$('msg').style.display='flex';fire=false;clearInterval(loop2)}}
+function duelStep(){
+ const input=[{jx,jy,fire,yaw:D.p[0].yaw},remote];
+ D.p.forEach((p,i)=>{
+  const o=input[i];p.yaw=o.yaw;p.dx=Math.cos(p.yaw);p.dy=Math.sin(p.yaw);if(p.hurt)p.hurt--;
+  if(Math.hypot(o.jx,o.jy)>.15)move(p,(-o.jy*p.dx-o.jx*p.dy)*3,(-o.jy*p.dy+o.jx*p.dx)*3);
+  if(--p.wait<=0&&o.fire){D.b.push({x:p.x,y:p.y,dx:p.dx*9,dy:p.dy*9,o:i});p.wait=10}
+ });
+ D.b=D.b.filter(b=>{
+  for(let k=0;k<3;k++){b.x+=b.dx/3;b.y+=b.dy/3;if(hit(b.x,b.y,2))return false;
+   const j=1-b.o,t=D.p[j];
+   if(dist(t,b)<12){t.hp-=20;t.hurt=6;if(t.hp<=0){D.s[b.o]++;D.p[j]=born(j);if(j)D.flip++}return false}}
+  return true;
+ });
+ if(D.s[0]>=5||D.s[1]>=5)D.end=1;
+ if(conn&&conn.open)conn.send(D);
+ view();
+}
+function begin(){clearInterval(timer);clearInterval(loop2);on=false;fire=false;$('msg').style.display='none';$('start').hidden=true}
+function left(){clearInterval(loop2);D=null;say('Raqib chiqib ketdi. Sahifani yangila.');$('msg').style.display='flex'}
+$('login').onclick=()=>{
+ const n=clean($('name').value);if(n.length<3)return say('Kamida 3 ta harf yoki raqam yoz');
+ if(typeof Peer==='undefined')return say('Duel faqat saytdagi havolada ishlaydi');
+ if(peer)peer.destroy();say('Kirilyapti...');peer=new Peer('joxauy-'+n);
+ peer.on('error',e=>say(e.type==='unavailable-id'?'Bu username band':e.type==='peer-unavailable'?'Do‘sting topilmadi. U o‘yinga kirib tursin.':'Ulanib bo‘lmadi. Duel faqat saytdagi havolada ishlaydi.'));
+ peer.on('open',()=>{say('Sen: '+n+'. Chaqir yoki kutib tur.');$('r1').hidden=true;$('r2').hidden=false;
+  $('call').onclick=()=>{const f=clean($('friend').value);if(!f||f===n)return say('Do‘stingning username’ini yoz');
+   say(f+' javobini kutyapmiz...');me=1;conn=peer.connect('joxauy-'+f);conn.on('close',left);
+   let flip=-1;
+   conn.on('data',d=>{const yaw=P.yaw;if(!D){begin();loop2=setInterval(()=>{if(conn.open)conn.send({jx,jy,fire,yaw:P.yaw})},33)}
+    D=d;if(flip===d.flip)D.p[1].yaw=yaw;flip=d.flip;view()});
+  };
+ });
+ peer.on('connection',c=>{if(D&&!D.end)return c.close();const f=c.peer.slice(7);
+  say('⚔️ '+f+' seni duelga chaqiryapti!');$('yes').hidden=false;$('msg').style.display='flex';
+  c.on('data',d=>Object.assign(remote,d));
+  $('yes').onclick=()=>{$('yes').hidden=true;begin();me=0;conn=c;c.on('close',left);
+   remote.jx=remote.jy=0;remote.fire=false;remote.yaw=Math.PI;
+   D={p:[born(0),born(1)],b:[],s:[0,0],n:[n,f],end:0,flip:0};
+   loop2=setInterval(()=>{const before=D.flip;duelStep();if(D.flip!==before)remote.yaw=Math.PI},33)};
+ });
+};
+reset();draw();
+</script>
+</body>
+</html>
