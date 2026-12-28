@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Joxa AI Arena</title>
+<style>
+:root{--bg:#090d18;--panel:#141c2e;--line:#2a3855;--text:#eef3ff;--muted:#9eacc8;--gold:#ffd166;--blue:#67b7ff;--red:#ff657a;--green:#69e0ad}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#1b2b4a 0,#090d18 55%);color:var(--text);font:16px/1.45 system-ui,Segoe UI,Arial,sans-serif;min-height:100vh;padding:20px}
+.wrap{max-width:920px;margin:auto}.top{text-align:center;margin:10px 0 22px}.eyebrow{color:var(--gold);letter-spacing:3px;font-size:12px;font-weight:800}.top h1{font-size:clamp(30px,7vw,54px);margin:5px 0;background:linear-gradient(90deg,#fff,var(--gold));color:transparent;background-clip:text}.top p{color:var(--muted);margin:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.stat,.panel{background:#121b2d;border:1px solid var(--line);border-radius:16px;padding:14px}.stat small{display:block;color:var(--muted)}.stat strong{font-size:22px}
+.arena{display:grid;grid-template-columns:1fr 1fr;gap:14px}.fighter{text-align:center;min-height:190px;display:flex;flex-direction:column;justify-content:center;align-items:center}.avatar{font-size:56px;filter:drop-shadow(0 8px 16px #0008)}.fighter h2{margin:5px 0}.fighter p{margin:0;color:var(--muted);font-size:13px}.hp{width:100%;height:12px;border-radius:20px;background:#263149;overflow:hidden;margin-top:12px}.hp span{display:block;height:100%;background:linear-gradient(90deg,#ff536b,#ff9b72);width:100%;transition:width .25s}.you .hp span{background:linear-gradient(90deg,#38c99b,#91e6b6)}
+.bosslist{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}.boss{font-size:12px;padding:7px 10px;border:1px solid var(--line);border-radius:99px;color:var(--muted)}.boss.active{border-color:var(--gold);color:var(--gold);background:#ffd16614}.boss.done{border-color:#327e67;color:var(--green)}
+.log{height:112px;overflow:auto;background:#0b1220;border:1px solid var(--line);border-radius:12px;padding:10px;color:#c5d2ec;font-size:13px}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}button{border:0;border-radius:12px;padding:13px 10px;font-weight:800;color:#08101d;background:var(--blue);cursor:pointer;font-size:14px}button:active{transform:scale(.98)}button:disabled{opacity:.35;cursor:not-allowed}button.def{background:#b7c5df}button.special{background:var(--gold)}button.shop{background:#9b8cff}.bottom{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.shoprow{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:10px 0}.shoprow:first-of-type{border:0}.shoprow small{color:var(--muted);display:block}.shoprow button{padding:9px 12px;white-space:nowrap}.notice{color:var(--muted);font-size:12px;margin-top:10px}.overlay{position:fixed;inset:0;background:#050914dd;display:none;place-items:center;padding:20px}.modal{max-width:420px;width:100%;background:#172238;border:1px solid var(--line);border-radius:20px;padding:25px;text-align:center}.modal h2{font-size:30px;margin:5px}.modal p{color:var(--muted)}.modal button{width:100%;margin-top:10px}
+@media(max-width:620px){body{padding:12px}.arena{gap:8px}.fighter{padding:10px}.bottom{grid-template-columns:1fr}.controls{grid-template-columns:1fr 1fr}.controls button:last-child{grid-column:span 2}.stat{padding:10px}.stat strong{font-size:19px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="top"><div class="eyebrow">ULTIMATE AI SHOWDOWN</div><h1>JOXA AI ARENA</h1><p>AI raqiblarni yeng, coin yig‘ va final bossga chiq! 🗿</p></header>
+ <section class="stats">
+  <div class="stat"><small>🪙 Coin</small><strong id="coins">0</strong></div>
+  <div class="stat"><small>⚡ Kuch</small><strong id="power">12</strong></div>
+  <div class="stat"><small>❤️ Jon</small><strong id="playerHp">100 / 100</strong></div>
+ </section>
+ <div class="bosslist" id="bosslist"></div>
+ <section class="arena">
+  <div class="panel fighter you"><div class="avatar">🗿</div><h2>JOXA</h2><p>ARENA CHAMPION</p><div class="hp"><span id="mybar"></span></div><small id="myhp">100 / 100</small></div>
+  <div class="panel fighter"><div class="avatar" id="bossAvatar">♊</div><h2 id="bossName">Gemini</h2><p id="bossLevel">1-BOSS · EASY</p><div class="hp"><span id="bossbar"></span></div><small id="bosshp">65 / 65</small></div>
+ </section>
+ <section class="panel" style="margin-top:14px">
+  <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px"><b>⚔️ Jang maydoni</b><small id="turn">Sening navbating</small></div>
+  <div class="log" id="log" aria-live="polite">Arena boshlandi! Gemini bilan jangni boshlagin. Omad! 🗿</div>
+  <div class="controls">
+   <button id="attack">👊 Hujum</button><button class="def" id="defend">🛡️ Himoya</button><button class="special" id="special">💥 MAX HUJUM (1x)</button>
+  </div>
+  <div class="notice">MAX hujum har bir bossga qarshi faqat bir marta ishlaydi. Himoya keyingi zararni kamaytiradi.</div>
+ </section>
+ <section class="bottom">
+  <div class="panel"><b>🛒 Do‘kon</b>
+   <div class="shoprow"><div><b>⚡ Kuch +5</b><small>Hujum kuchini oshiradi · 30 coin</small></div><button class="shop" id="buyPower">Sotib ol</button></div>
+   <div class="shoprow"><div><b>❤️ Jon +30</b><small>Joningni tiklaydi · 20 coin</small></div><button class="shop" id="buyHeal">Sotib ol</button></div>
+  </div>
+  <div class="panel"><b>🏆 Qoidalar</b><p style="color:var(--muted);font-size:13px">Har bir g‘alaba uchun coin olasan. Coin bilan kuch va jon sotib ol. Barcha AI raqiblarni yengsang, final boss — Joxa bilan jang qilasan.</p><p style="margin:0;color:var(--gold);font-weight:800">Oxirgi bosqich: JOXA 💀</p></div>
+ </section>
+</div>
+<div class="overlay" id="overlay"><div class="modal"><div style="font-size:52px" id="resultIcon">🏆</div><h2 id="resultTitle">G‘ALABA!</h2><p id="resultText"></p><button id="next">Davom etish</button></div></div>
+<script>
+const bosses=[
+ {name:"Gemini",emoji:"♊",level:"1-BOSS · EASY",hp:65,damage:8,reward:25},
+ {name:"Grok",emoji:"🤖",level:"2-BOSS · NORMAL",hp:85,damage:12,reward:35},
+ {name:"Claude",emoji:"🧠",level:"3-BOSS · HARD",hp:110,damage:15,reward:45},
+ {name:"ChatGPT",emoji:"💬",level:"4-BOSS · PRO",hp:135,damage:18,reward:60},
+ {name:"JOXA",emoji:"🗿",level:"FINAL BOSS · LEGEND",hp:190,damage:23,reward:120}
+];
+let stage=0,coins=0,power=12,playerHp=100,maxHp=100,bossHp=0,usedSpecial=false,guard=false,locked=false;
+const $=id=>document.getElementById(id);
+function say(t){$('log').innerHTML=t+'<br>'+ $('log').innerHTML}
+function render(){
+ const b=bosses[stage];$('coins').textContent=coins;$('power').textContent=power;$('playerHp').textContent=playerHp+' / '+maxHp;
+ $('myhp').textContent=playerHp+' / '+maxHp;$('mybar').style.width=(playerHp/maxHp*100)+'%';
+ $('bossName').textContent=b.name;$('bossAvatar').textContent=b.emoji;$('bossLevel').textContent=b.level;
+ $('bosshp').textContent=Math.max(0,bossHp)+' / '+b.hp;$('bossbar').style.width=(Math.max(0,bossHp)/b.hp*100)+'%';
+ $('special').disabled=usedSpecial||locked;$('attack').disabled=locked;$('defend').disabled=locked;
+ $('bosslist').innerHTML=bosses.map((x,i)=>`<span class="boss ${i<stage?'done':i===stage?'active':''}">${i<stage?'✓ ':''}${x.name}</span>`).join('');
+}
+function modal(title,txt,icon,button){$('resultTitle').textContent=title;$('resultText').textContent=txt;$('resultIcon').textContent=icon;$('next').textContent=button;$('overlay').style.display='grid'}
+function startBoss(){bossHp=bosses[stage].hp;usedSpecial=false;guard=false;locked=false;$('turn').textContent='Sening navbating';say('⚔️ '+bosses[stage].name+' jangga chiqdi!');render()}
+function enemyTurn(){
+ if(bossHp<=0)return;
+ let dmg=bosses[stage].damage+Math.floor(Math.random()*5);
+ if(guard){dmg=Math.max(2,Math.floor(dmg*.35));guard=false;say('🛡️ Himoya zararni kamaytirdi!')}
+ playerHp=Math.max(0,playerHp-dmg);say('💥 '+bosses[stage].name+' senga '+dmg+' zarar berdi.');
+ if(playerHp<=0){locked=true;render();modal('MAG‘LUBIYAT','Joning tugadi. Shu bossga qayta urinib ko‘r!','💀','Qayta urinish');return}
+ render();
+}
+function playerMove(dmg,label){if(locked)return;bossHp=Math.max(0,bossHp-dmg);say(label+' '+dmg+' zarar yetkazding!');render();
+ if(bossHp<=0){locked=true;coins+=bosses[stage].reward;render();modal('G‘ALABA!','+'+bosses[stage].reward+' coin olding. Keyingi raqibga tayyormisan?','🏆',stage===bosses.length-1?'Yana o‘ynash':'Keyingi boss');return}
+ $('turn').textContent='Raqib navbati';setTimeout(()=>{enemyTurn();$('turn').textContent='Sening navbating'},450);
+}
+$('attack').onclick=()=>playerMove(power+Math.floor(Math.random()*7),'👊 Oddiy hujum:');
+$('defend').onclick=()=>{if(locked)return;guard=true;say('🛡️ Himoya holatiga o‘tding. Keyingi zarba kamayadi.');$('turn').textContent='Raqib navbati';setTimeout(()=>{enemyTurn();$('turn').textContent='Sening navbating'},450)};
+$('special').onclick=()=>{if(locked||usedSpecial)return;usedSpecial=true;playerMove(power*2+15,'💥 MAX HUJUM:')};
+$('buyPower').onclick=()=>{if(coins<30){say('❌ Kuch uchun 30 coin kerak.');return}coins-=30;power+=5;render();say('⚡ Kuching 5 taga oshdi!')};
+$('buyHeal').onclick=()=>{if(coins<20){say('❌ Davolanish uchun 20 coin kerak.');return}if(playerHp===maxHp){say('❤️ Joning to‘liq. Hozircha kerak emas!');return}coins-=20;playerHp=Math.min(maxHp,playerHp+30);render();say('❤️ 30 jon tiklandi!')};
+$('next').onclick=()=>{$('overlay').style.display='none';if(playerHp<=0){playerHp=maxHp;startBoss()}else if(stage===bosses.length-1&&bossHp<=0){stage=0;coins=0;power=12;playerHp=maxHp;startBoss()}else if(bossHp<=0){stage++;playerHp=Math.min(maxHp,playerHp+20);startBoss()}else{startBoss()}};
+startBoss();
+</script>
+</body></html>
