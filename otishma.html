@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Joxa Otishma</title>
+<meta name="claude:search" content="A two player shooting game in Uzbek for one phone. Each player moves and fires from their own side, and the first to empty the other's health wins.">
+<style>
+html,body{margin:0;height:100%;background:#0f172a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#app{display:flex;flex-direction:column;height:100%;max-width:440px;margin:auto}
+.ctl{display:flex;gap:8px;padding:8px}
+.ctl button{flex:1;height:64px;border:0;border-radius:14px;font-size:28px;color:#fff;background:#2563eb;touch-action:none}
+#top{transform:rotate(180deg)}#top button{background:#dc2626}
+#box{flex:1;min-height:0;position:relative}
+canvas{width:100%;height:100%;display:block;background:#1e293b}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#msg button{border:0;border-radius:16px;padding:18px 34px;font-size:24px;font-weight:900;background:#facc15;color:#111}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="ctl" id="top"><button data-p="1" data-k="l">◀</button><button data-p="1" data-k="f">🔥</button><button data-p="1" data-k="r">▶</button></div>
+<div id="box"><canvas id="c" width="300" height="500"></canvas><div id="msg"><button id="start">Boshlash</button></div></div>
+<div class="ctl"><button data-p="0" data-k="l">◀</button><button data-p="0" data-k="f">🔥</button><button data-p="0" data-k="r">▶</button></div>
+</div>
+<script>
+const $=i=>document.getElementById(i),g=$('c').getContext('2d');
+let P,B,on=false,last=0;
+function reset(){B=[];P=[{x:150,y:465,d:-1,hp:5,c:'#3b82f6'},{x:150,y:35,d:1,hp:5,c:'#ef4444'}].map(p=>({...p,l:0,r:0,f:0,wait:0}))}
+function draw(){
+ g.clearRect(0,0,300,500);
+ g.fillStyle='#64748b';g.fillRect(30,244,70,12);g.fillRect(200,244,70,12);
+ for(const p of P){g.fillStyle=p.c;g.fillRect(p.x-22,p.y-14,44,28);g.fillRect(p.x-5,p.y+p.d*14-10,10,20);
+  for(let i=0;i<p.hp;i++)g.fillRect(8+i*16,p.d<0?488:4,12,8)}
+ g.fillStyle='#facc15';for(const b of B)g.fillRect(b.x-4,b.y-7,8,14);
+}
+function loop(t){
+ if(!on)return;
+ const d=Math.min((t-last)/1000,.04);last=t;
+ for(const p of P){
+  p.x=Math.max(24,Math.min(276,p.x+(p.r-p.l)*(p.d<0?1:-1)*190*d));
+  p.wait-=d;
+  if(p.f&&p.wait<=0){p.wait=.45;B.push({x:p.x,y:p.y+p.d*30,d:p.d,o:p})}
+ }
+ B=B.filter(b=>{
+  b.y+=b.d*380*d;
+  if(b.y>237&&b.y<263&&((b.x>30&&b.x<100)||(b.x>200&&b.x<270)))return false;
+  for(const p of P)if(p!==b.o&&Math.abs(b.x-p.x)<26&&Math.abs(b.y-p.y)<20){p.hp--;return false}
+  return b.y>0&&b.y<500;
+ });
+ draw();
+ const dead=P.find(p=>p.hp<=0);
+ if(dead){on=false;$('start').textContent=(dead===P[0]?'Qizil':'Ko‘k')+' yutdi! Yana';$('msg').style.display='flex';return}
+ requestAnimationFrame(loop);
+}
+$('start').onclick=()=>{reset();on=true;$('msg').style.display='none';last=performance.now();requestAnimationFrame(loop)};
+for(const b of document.querySelectorAll('.ctl button')){
+ const set=v=>{P[b.dataset.p][b.dataset.k]=v};
+ b.onpointerdown=()=>set(1);
+ b.onpointerup=b.onpointercancel=b.onpointerleave=()=>set(0);
+ b.oncontextmenu=e=>e.preventDefault();
+}
+reset();draw();
+</script>
+</body>
+</html>
