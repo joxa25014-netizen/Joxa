@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Joxa Futbol Duel</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#052e16;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#app{display:flex;flex-direction:column;height:100%;max-width:440px;margin:auto}
+#hud{text-align:center;font-weight:900;font-size:20px;padding:8px}
+#box{flex:1;min-height:0;position:relative}
+canvas{width:100%;height:100%;display:block;object-fit:contain}
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#000c;text-align:center;padding:20px}
+button{border:0;border-radius:14px;font-weight:900;font-size:19px;padding:14px 24px;background:#facc15;color:#111}
+#bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px}
+#joy{width:110px;height:110px;border-radius:50%;background:#fff2;border:2px solid #fff6;touch-action:none}
+#kick{width:100px;height:100px;border-radius:50%;font-size:40px;touch-action:none}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="hud">Joxa Futbol ⚽</div>
+<div id="box"><canvas id="c" width="300" height="480"></canvas>
+<div id="menu"><p id="info">Do‘stingni duelga chaqir!</p><button id="invite">Duelga chaqirish</button><button id="bot">Botga qarshi</button></div></div>
+<div id="bar"><div id="joy"></div><button id="kick">⚽</button></div>
+</div>
+<script>
+const $=i=>document.getElementById(i),g=$('c').getContext('2d');
+const room=new URLSearchParams(location.search).get('oda');
+const form=[[150,455],[80,385],[220,385],[60,300],[240,300],[150,275]];
+let S,conn,peer,timer,me=0,online=false,inp=[{x:0,y:0,k:0},{x:0,y:0,k:0}],my=inp[0];
+function kickoff(){
+ S.p=[0,1].flatMap(t=>form.map(([x,y])=>({x,y:t?480-y:y})));S.b={x:150,y:240,vx:0,vy:0};S.o=-1;S.cd=0;
+}
+function start(){clearInterval(timer);S={s:[0,0],time:120,p:[],b:{},a:[5,11]};kickoff();$('menu').style.display='none';timer=setInterval(step,33)}
+function go(p,x,y,v){const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);if(d>2){p.x+=dx/d*Math.min(v,d);p.y+=dy/d*Math.min(v,d)}}
+function shoot(dx,dy,v){const d=Math.hypot(dx,dy)||1;S.b.vx=dx/d*v;S.b.vy=dy/d*v}
+function step(){
+ const b=S.b;S.time-=.033;S.cd=Math.max(0,S.cd-1);
+ for(let t=0;t<2;t++){
+  const human=t===0||online,base=t*6,goal=t?480:0,j=inp[t];
+  const far=i=>Math.hypot(S.p[i].x-b.x,S.p[i].y-b.y);
+  let near=base+1;for(let i=base+2;i<base+6;i++)if(far(i)<far(near))near=i;
+  if(S.o>=base&&S.o<base+6)near=S.o;
+  S.a[t]=near;
+  for(let i=base;i<base+6;i++){
+   const p=S.p[i],[fx,fy]=form[i-base],ox=p.x,oy=p.y;
+   if(i===near&&human){p.x+=j.x*3.3;p.y+=j.y*3.3}
+   else if(i===S.o)go(p,150,goal,2.4);
+   else if(i===base)go(p,Math.max(115,Math.min(185,b.x)),t?25:455,2.2);
+   else if(i===near)go(p,b.x,b.y,2.5);
+   else go(p,fx+(b.x-150)*.3,(t?480-fy:fy)+(b.y-240)*.5,2);
+   p.x=Math.max(8,Math.min(292,p.x));p.y=Math.max(8,Math.min(472,p.y));
+   const m=Math.hypot(p.x-ox,p.y-oy);if(m>.3){p.dx=(p.x-ox)/m;p.dy=(p.y-oy)/m}
+   const own=S.o>=0&&Math.floor(S.o/6)===t;
+   if(i!==S.o&&!S.cd&&!own&&far(i)<17){S.o=i;S.cd=12}
+   if(i===S.o){
+    if(human&&i===near){if(j.k){const aimed=j.x||j.y;S.o=-1;S.cd=9;shoot(aimed?j.x:150-p.x,aimed?j.y:goal-p.y,9)}}
+    else if(Math.abs(goal-p.y)<140||i===base){S.o=-1;S.cd=9;shoot(150+(Math.random()-.5)*90-p.x,goal-p.y,8)}
+   }
+  }
+  j.k=0;
+ }
+ if(S.o>=0){const p=S.p[S.o];b.x=Math.max(6,Math.min(294,p.x+(p.dx||0)*13));b.y=Math.max(6,Math.min(474,p.y+(p.dy??(S.o<6?-1:1))*13));b.vx=b.vy=0}
+ b.x+=b.vx;b.y+=b.vy;b.vx*=.975;b.vy*=.975;
+ if(b.x<6||b.x>294){b.vx*=-1;b.x=Math.max(6,Math.min(294,b.x))}
+ if(b.y<=6||b.y>=474){
+  if(b.x>105&&b.x<195){S.s[b.y<=6?0:1]++;kickoff()}
+  else{b.vy*=-1;b.y=Math.max(6,Math.min(474,b.y))}
+ }
+ if(S.time<=0){S.time=0;clearInterval(timer)}
+ if(online&&conn.open)conn.send(S);
+ draw();
+}
+function draw(){
+ g.save();if(me){g.translate(300,480);g.rotate(Math.PI)}
+ g.fillStyle='#15803d';g.fillRect(0,0,300,480);
+ g.strokeStyle='#fff8';g.lineWidth=2;g.strokeRect(4,4,292,472);g.beginPath();g.moveTo(4,240);g.lineTo(296,240);g.stroke();g.beginPath();g.arc(150,240,40,0,7);g.stroke();
+ g.fillStyle='#fff';g.fillRect(105,0,90,6);g.fillRect(105,474,90,6);
+ const seen=draw.old||[];
+ S.p.forEach((p,i)=>{
+  const o=seen[i]||{x:p.x,y:p.y,n:0,w:0};
+  const m=Math.hypot(p.x-o.x,p.y-o.y);if(m>.3&&m<20){o.n+=m*.25;o.w=4}else if(o.w)o.w--;
+  o.x=p.x;o.y=p.y;seen[i]=o;
+  const k=o.w?Math.sin(o.n)*5:0,col=i<6?'#2563eb':'#dc2626';
+  g.save();g.translate(p.x,p.y);if(me)g.rotate(Math.PI);
+  if(i===S.a[me]){g.strokeStyle='#facc15';g.lineWidth=3;g.beginPath();g.ellipse(0,11,12,5,0,0,7);g.stroke()}
+  g.lineCap='round';g.lineWidth=3;g.strokeStyle='#111';
+  g.beginPath();g.moveTo(-2,3);g.lineTo(-4+k,12);g.moveTo(2,3);g.lineTo(4-k,12);g.stroke();
+  g.strokeStyle=col;g.beginPath();g.moveTo(-4,-5);g.lineTo(-9,1-k*.6);g.moveTo(4,-5);g.lineTo(9,1+k*.6);g.stroke();
+  g.fillStyle=col;g.fillRect(-5,-8,10,12);
+  g.fillStyle='#f1c27d';g.beginPath();g.arc(0,-13,5,0,7);g.fill();
+  g.fillStyle='#3b2314';g.beginPath();g.arc(0,-14,5,Math.PI,0);g.fill();
+  g.restore();
+ });
+ draw.old=seen;
+ g.fillStyle='#fff';g.beginPath();g.arc(S.b.x,S.b.y+(me?-8:8),5,0,7);g.fill();g.restore();
+ const t=Math.ceil(S.time);
+ $('hud').textContent=S.s[me]+' : '+S.s[1-me]+'   ⏱ '+t;
+ if(!t){const r=S.s[me]-S.s[1-me];$('info').textContent=(r>0?'Yutding! 🏆':r<0?'Yutqazding 💀':'Durang 🤝')+' Yana o‘ynash uchun sahifani yangila.';$('invite').style.display=$('bot').style.display='none';$('menu').style.display='flex'}
+}
+function fail(){$('info').textContent='Ulanib bo‘lmadi. Sahifani yangilab, qayta urin.'}
+function gone(){clearInterval(timer);$('info').textContent='Raqib chiqib ketdi.';$('menu').style.display='flex'}
+$('bot').onclick=()=>{if(peer)peer.destroy();online=false;start()};
+$('invite').onclick=()=>{
+ if(peer)return;
+ $('info').textContent='Havola tayyorlanyapti...';peer=new Peer();peer.on('error',fail);
+ peer.on('open',id=>{
+  const url=location.origin+location.pathname+'?oda='+id;
+  $('info').textContent='Havolani do‘stingga yubor va shu sahifada kut.';
+  $('invite').textContent='Telegramda yuborish';
+  $('invite').onclick=()=>window.open('https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+encodeURIComponent('Futbol duelga chiq! ⚽'));
+ });
+ peer.on('connection',c=>{if(conn)return c.close();conn=c;c.on('data',d=>{inp[1].x=d.x;inp[1].y=d.y;if(d.k)inp[1].k=1});c.on('open',()=>{online=true;start()});c.on('close',gone)});
+};
+if(room){
+ me=1;$('invite').style.display=$('bot').style.display='none';$('info').textContent='Ulanyapti...';
+ peer=new Peer();peer.on('error',fail);
+ peer.on('open',()=>{conn=peer.connect(room);conn.on('data',d=>{S=d;$('menu').style.display='none';draw()});conn.on('close',gone)});
+}
+function send(){
+ if(me&&conn&&conn.open){conn.send(my);my.k=0}
+}
+const joy=$('joy');
+function aim(e){const r=joy.getBoundingClientRect();let x=(e.clientX-r.left)/55-1,y=(e.clientY-r.top)/55-1,d=Math.max(1,Math.hypot(x,y)),s=me?-1:1;my.x=s*x/d;my.y=s*y/d;send()}
+joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);aim(e)};
+joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))aim(e)};
+joy.onpointerup=joy.onpointercancel=()=>{my.x=my.y=0;send()};
+$('kick').onpointerdown=()=>{my.k=1;send()};
+</script>
+</body>
+</html>
