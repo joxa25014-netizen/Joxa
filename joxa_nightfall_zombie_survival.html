@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>JOXA: NIGHTFALL — Zombie Survival</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d10;color:#eaf2e8;font-family:system-ui,Segoe UI,sans-serif;touch-action:none}
+canvas{display:block;width:100vw;height:100vh;background:#111b1b}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}
+.top{position:absolute;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.panel{background:#081014c9;border:1px solid #8fa59b55;border-radius:12px;padding:8px 12px;backdrop-filter:blur(5px);font-weight:800}
+.small{font-size:11px;color:#a9bdb2;letter-spacing:1px}.big{font-size:19px}
+#healthbar{width:130px;height:8px;background:#442b2b;border-radius:8px;margin-top:5px;overflow:hidden}#healthfill{height:100%;width:100%;background:linear-gradient(90deg,#d94b43,#f0a45a)}
+#bottom{position:fixed;bottom:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+#stick{width:116px;height:116px;border-radius:50%;background:#d9eee51c;border:2px solid #d9eee555;position:relative;pointer-events:auto}
+#nub{position:absolute;width:48px;height:48px;border-radius:50%;background:#d7eee599;border:2px solid #effff0;left:32px;top:32px}
+.controls{display:flex;gap:10px;align-items:end;pointer-events:auto}
+.ctrl{border:1px solid #d9eee577;color:white;background:#13221fd9;border-radius:50%;width:66px;height:66px;font-weight:900;font-size:12px}
+.ctrl.fire{width:82px;height:82px;background:#a43c32e8;border-color:#ffb09a;font-size:14px}
+#overlay{position:fixed;inset:0;background:radial-gradient(ellipse at center,#1c302dcc,#05090df2);display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+.box{max-width:460px;width:100%;padding:28px 22px;background:#0b1518eF;border:1px solid #93b0a055;border-radius:20px;box-shadow:0 20px 70px #000}
+h1{margin:0;font-size:clamp(28px,7vw,46px);letter-spacing:2px;color:#e8f4e8}h1 span{color:#e36a4e}
+p{color:#b5c7bd;line-height:1.5}.start{background:#d95d43;border:0;color:white;font-weight:900;font-size:17px;padding:14px 28px;border-radius:12px;margin-top:8px}
+#toast{position:absolute;top:90px;left:50%;transform:translateX(-50%);font-weight:900;color:#ffdb9d;white-space:nowrap}
+@media(orientation:portrait){#overlay:after{content:"Telefonni yonga burib o‘yna ↻";position:absolute;bottom:20px;color:#b5c7bd;font-size:13px}}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="top">
+  <div class="panel"><div class="small">HEALTH</div><div class="big" id="hp">100</div><div id="healthbar"><div id="healthfill"></div></div></div>
+  <div class="panel" style="text-align:center"><div class="small">WAVE</div><div class="big" id="wave">1</div></div>
+  <div class="panel" style="text-align:right"><div class="small">AMMO</div><div class="big" id="ammo">12 / 60</div><div class="small" id="score">KILLS: 0</div></div>
+ </div><div id="toast"></div>
+ <div id="bottom">
+  <div id="stick"><div id="nub"></div></div>
+  <div class="controls">
+   <button class="ctrl" id="reload">RELOAD</button>
+   <button class="ctrl" id="heal">MED<br>KIT</button>
+   <button class="ctrl fire" id="fire">FIRE</button>
+  </div>
+ </div>
+</div>
+<div id="overlay"><div class="box"><div class="small">A NIGHTFALL SURVIVAL GAME</div><h1>JOXA: <span>NIGHTFALL</span></h1>
+<p>Shahar zulmat ichida. To‘lqinma-to‘lqin kelayotgan zombilardan omon qol. Harakatlan, nishonga ol va o‘q-doringni tejab ishlat.</p>
+<p class="small">JOYSTICK — yurish · FIRE — otish · RELOAD — qayta o‘qlash · MED KIT — davolanish</p>
+<button class="start" id="start">SURVIVE</button></div></div>
+<script>
+(()=> {
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+let W,H,dpr,player,zombies=[],bullets=[],particles=[],keys={},joy={x:0,y:0},running=false,last=0,spawn=0,wave=1,kills=0,ammo=12,reserve=60,reloading=false,hp=100,med=2,fireCd=0,gameOver=false;
+const rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);if(player){player.x=W/2;player.y=H/2}}
+addEventListener('resize',resize);resize();
+function reset(){player={x:W/2,y:H/2,r:15,speed:230,angle:0,inv:0};zombies=[];bullets=[];particles=[];hp=100;ammo=12;reserve=60;kills=0;wave=1;spawn=0;med=2;gameOver=false;running=true;document.getElementById('overlay').style.display='none';last=performance.now();requestAnimationFrame(loop)}
+function spawnZombie(){let side=Math.floor(rand(0,4)),x=side===0?-30:side===1?W+30:rand(0,W),y=side===2?-30:side===3?H+30:rand(0,H);zombies.push({x,y,r:rand(13,18),speed:rand(34,54)+wave*3,hp:2+Math.floor(wave/3),hit:0,phase:rand(0,6)})}
+function burst(x,y,color,n=7){for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-100,100),vy:rand(-100,100),life:rand(.2,.5),color})}
+function shoot(){if(!running||gameOver||fireCd>0||reloading)return;if(ammo<=0){toast('O‘Q QOLMADI — RELOAD!');return}ammo--;fireCd=.19;let target=null,best=Infinity;for(const z of zombies){let d=dist(player,z),a=Math.atan2(z.y-player.y,z.x-player.x),diff=Math.abs(Math.atan2(Math.sin(a-player.angle),Math.cos(a-player.angle)));if(diff<.45&&d<best){best=d;target=z}}let a=player.angle+rand(-.035,.035);bullets.push({x:player.x+Math.cos(a)*18,y:player.y+Math.sin(a)*18,vx:Math.cos(a)*690,vy:Math.sin(a)*690,life:.65,target:target});burst(player.x+Math.cos(a)*22,player.y+Math.sin(a)*22,'#ffd27a',3)}
+function reload(){if(reloading||ammo===12||reserve<=0||!running)return;reloading=true;toast('QAYTA O‘QLANYAPTI...');setTimeout(()=>{let n=Math.min(12-ammo,reserve);ammo+=n;reserve-=n;reloading=false},950)}
+function heal(){if(med>0&&hp<100&&running){med--;hp=Math.min(100,hp+35);toast(' +35 HEALTH');}}
+function toast(t){let e=document.getElementById('toast');e.textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>e.textContent='',1300)}
+function update(dt){if(!running)return;fireCd=Math.max(0,fireCd-dt);player.inv=Math.max(0,player.inv-dt);
+let mx=joy.x,my=joy.y;if(keys['w']||keys['arrowup'])my-=1;if(keys['s']||keys['arrowdown'])my+=1;if(keys['a']||keys['arrowleft'])mx-=1;if(keys['d']||keys['arrowright'])mx+=1;
+let l=Math.hypot(mx,my)||1;player.x=Math.max(20,Math.min(W-20,player.x+mx/l*player.speed*dt));player.y=Math.max(20,Math.min(H-20,player.y+my/l*player.speed*dt));
+if(zombies.length===0&&spawn<=0){wave++;for(let i=0;i<Math.min(4+wave*2,22);i++)spawnZombie();toast('WAVE '+wave+' — EHTIYOT BO‘L!')}
+spawn-=dt;if(spawn<=0&&zombies.length<Math.min(5+wave*3,25)){spawn=1.2;spawnZombie()}
+for(const z of zombies){let a=Math.atan2(player.y-z.y,player.x-z.x);z.x+=Math.cos(a)*z.speed*dt;z.y+=Math.sin(a)*z.speed*dt;z.phase+=dt*5;if(dist(z,player)<z.r+player.r&&player.inv<=0){hp-=12;player.inv=.7;burst(player.x,player.y,'#e66b52',5);if(hp<=0){hp=0;endGame()}}}
+for(let i=bullets.length-1;i>=0;i--){let b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;let hit=-1;for(let j=0;j<zombies.length;j++)if(Math.hypot(b.x-zombies[j].x,b.y-zombies[j].y)<zombies[j].r+4){hit=j;break}if(hit>=0){let z=zombies[hit];z.hp--;z.hit=.12;burst(b.x,b.y,'#e8b77c',4);if(z.hp<=0){burst(z.x,z.y,'#739b69',10);zombies.splice(hit,1);kills++;if(kills%5===0)reserve+=12}bullets.splice(i,1)}else if(b.life<=0||b.x<0||b.x>W||b.y<0||b.y>H)bullets.splice(i,1)}
+for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
+document.getElementById('hp').textContent=Math.ceil(hp);document.getElementById('healthfill').style.width=hp+'%';document.getElementById('ammo').textContent=ammo+' / '+reserve;document.getElementById('score').textContent='KILLS: '+kills;document.getElementById('wave').textContent=wave;
+}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#172522';ctx.fillRect(0,0,W,H);
+ // asphalt / grid
+ ctx.strokeStyle='#31413a';ctx.lineWidth=1;for(let x=0;x<W;x+=58){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=58){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ // broken road markings and cover objects
+ for(let x=35;x<W;x+=210){ctx.fillStyle='#263a33';ctx.fillRect(x,65,52,25);ctx.fillRect(x+85,H-100,75,28);ctx.fillStyle='#71806a';ctx.fillRect(x+5,70,10,4)}
+ // vignette
+ let g=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.15,W/2,H/2,Math.max(W,H)*.72);g.addColorStop(0,'#00000000');g.addColorStop(1,'#020707bb');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ for(const p of particles){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill()}ctx.globalAlpha=1;
+ for(const b of bullets){ctx.fillStyle='#ffe6a0';ctx.shadowBlur=12;ctx.shadowColor='#ffc75d';ctx.beginPath();ctx.arc(b.x,b.y,4,0,7);ctx.fill();ctx.shadowBlur=0}
+ for(const z of zombies){ctx.save();ctx.translate(z.x,z.y);ctx.rotate(Math.sin(z.phase)*.08);ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(3,8,z.r+3,z.r*.7,0,0,7);ctx.fill();ctx.fillStyle='#536f52';ctx.beginPath();ctx.arc(0,0,z.r,0,7);ctx.fill();ctx.fillStyle='#9bb17b';ctx.beginPath();ctx.arc(-4,-3,3,0,7);ctx.arc(5,-3,3,0,7);ctx.fill();ctx.fillStyle='#d5a16d';ctx.fillRect(-5,5,10,3);ctx.restore()}
+ if(player){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillStyle='#0009';ctx.beginPath();ctx.ellipse(2,10,18,11,0,0,7);ctx.fill();ctx.fillStyle=player.inv>0?'#f3c2a0':'#4c91a0';ctx.beginPath();ctx.arc(0,0,15,0,7);ctx.fill();ctx.fillStyle='#d8c5a5';ctx.beginPath();ctx.arc(4,-3,8,0,7);ctx.fill();ctx.fillStyle='#252d32';ctx.fillRect(6,-4,23,7);ctx.fillStyle='#d5b27b';ctx.fillRect(24,-2,8,3);ctx.restore()}
+ // soft center crosshair
+ ctx.strokeStyle='#dcebd7aa';ctx.lineWidth=2;ctx.beginPath();ctx.arc(W/2,H/2,12,0,7);ctx.stroke();
+}
+function endGame(){running=false;gameOver=true;document.getElementById('overlay').style.display='flex';document.querySelector('.box').innerHTML=`<div class="small">NIGHTFALL REPORT</div><h1>GAME <span>OVER</span></h1><p>Omon qolish tugadi. Sen <b>${kills}</b> ta zombini yengding va <b>${wave}</b>-to‘lqinga yetding.</p><button class="start" id="again">TRY AGAIN</button>`;document.getElementById('again').onclick=()=>{document.querySelector('.box').innerHTML=original;reset()}}
+const original=document.querySelector('.box').innerHTML;
+function loop(t){if(!running)return;let dt=Math.min((t-last)/1000,.035);last=t;update(dt);draw();requestAnimationFrame(loop)}
+document.getElementById('start').onclick=reset;document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});document.getElementById('reload').onclick=reload;document.getElementById('heal').onclick=heal;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')shoot();if(e.key.toLowerCase()==='r')reload()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');let active=false;
+function moveStick(e){let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),m=Math.min(35,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joy.x=Math.cos(a)*m/35;joy.y=Math.sin(a)*m/35;nub.style.left=(32+Math.cos(a)*m)+'px';nub.style.top=(32+Math.sin(a)*m)+'px'}
+stick.addEventListener('pointerdown',e=>{active=true;stick.setPointerCapture(e.pointerId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(active)moveStick(e)});function stop(){active=false;joy.x=joy.y=0;nub.style.left='32px';nub.style.top='32px'}stick.addEventListener('pointerup',stop);stick.addEventListener('pointercancel',stop);
+c.addEventListener('pointermove',e=>{if(running){let r=c.getBoundingClientRect();player.angle=Math.atan2(e.clientY-r.top-player.y,e.clientX-r.left-player.x)}});
+c.addEventListener('pointerdown',e=>{if(running){let r=c.getBoundingClientRect();player.angle=Math.atan2(e.clientY-r.top-player.y,e.clientX-r.left-player.x);shoot()}});
+})();
+</script></body></html>
