@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Joxa Shashka</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+body{margin:0;min-height:100vh;background:#1f2937;color:#fff;font-family:system-ui,sans-serif;text-align:center;user-select:none;-webkit-user-select:none}
+h2{margin:10px}#board{display:grid;grid-template-columns:repeat(8,1fr);width:min(96vw,70vh,440px);margin:auto;border:4px solid #78350f}
+.c{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#f3d9a4}.d{background:#8b5a2b}
+.p{width:76%;aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 3px 4px #0008}
+.w{background:radial-gradient(circle at 35% 30%,#fff,#cbd5e1);color:#b45309}.b{background:radial-gradient(circle at 35% 30%,#555,#000);color:#facc15}
+.sel{background:#22c55e}.to{background:#86efac}.dead{opacity:.3}
+input{width:200px;border:0;border-radius:10px;padding:11px;font-size:16px;text-align:center;user-select:text;-webkit-user-select:text}[hidden]{display:none!important}
+button{border:0;border-radius:12px;padding:12px 18px;margin:5px;font-size:17px;font-weight:900;background:#facc15;color:#111}
+</style>
+</head>
+<body>
+<h2>♟️ Joxa Shashka</h2>
+<p id="info">Do‘stingni chaqir yoki bitta telefonda o‘yna.</p>
+<div id="board"></div>
+<div id="r1"><input id="name" placeholder="username" maxlength="14" autocapitalize="off"><button id="login">Kirish</button></div>
+<div id="r2" hidden><input id="friend" placeholder="do‘sting username’i" maxlength="14" autocapitalize="off"><button id="call">Chaqirish</button><br><button id="change">Username’ni almashtirish</button></div>
+<div><button id="yes" hidden>Qabul qilish ✅</button><button id="local">Bitta telefonda</button><button id="again" hidden>Yangi o‘yin</button></div>
+<script>
+const $=i=>document.getElementById(i),DIR=[[1,1],[1,-1],[-1,1],[-1,-1]];
+let B,turn,sel,chain,dead,me=null,peer,conn,over;
+function init(){
+ B=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>(r+c)%2&&(r<3||r>4)?{s:r<3?1:0,k:false}:null));
+ turn=0;sel=chain=null;dead=[];over=false;draw();
+}
+const inside=(r,c)=>r>=0&&r<8&&c>=0&&c<8,isDead=(r,c)=>dead.some(d=>d[0]===r&&d[1]===c);
+function captures(r,c){
+ const p=B[r][c],out=[];
+ for(const [dr,dc] of DIR){
+  let y=r+dr,x=c+dc;
+  if(p.k)while(inside(y,x)&&!B[y][x]){y+=dr;x+=dc}
+  if(!inside(y,x)||!B[y][x]||B[y][x].s===p.s||isDead(y,x))continue;
+  let ly=y+dr,lx=x+dc;
+  while(inside(ly,lx)&&!B[ly][lx]){out.push({r:ly,c:lx,take:[y,x]});if(!p.k)break;ly+=dr;lx+=dc}
+ }
+ return out;
+}
+function steps(r,c){
+ const p=B[r][c],out=[];
+ for(const [dr,dc] of DIR){
+  if(!p.k&&dr!==(p.s?1:-1))continue;
+  let y=r+dr,x=c+dc;
+  while(inside(y,x)&&!B[y][x]){out.push({r:y,c:x});if(!p.k)break;y+=dr;x+=dc}
+ }
+ return out;
+}
+const mine=()=>B.flatMap((row,r)=>row.map((p,c)=>p&&p.s===turn?[r,c]:null)).filter(Boolean);
+const mustTake=()=>mine().some(([r,c])=>captures(r,c).length);
+function moves(r,c){
+ if(over||!B[r][c]||B[r][c].s!==turn||(chain&&(chain[0]!==r||chain[1]!==c)))return[];
+ return mustTake()?captures(r,c):steps(r,c);
+}
+function play(fr,fc,tr,tc){
+ const m=moves(fr,fc).find(m=>m.r===tr&&m.c===tc);if(!m)return false;
+ const p=B[fr][fc];B[tr][tc]=p;B[fr][fc]=null;
+ if(tr===(p.s?7:0))p.k=true;
+ if(m.take){dead.push(m.take);if(captures(tr,tc).length){chain=sel=[tr,tc];draw();return true}}
+ for(const [r,c] of dead)B[r][c]=null;dead=[];chain=sel=null;turn=1-turn;
+ if(!mine().some(([r,c])=>moves(r,c).length))over=true;
+ draw();return true;
+}
+function draw(){
+ const el=$('board'),list=sel?moves(...sel):[];el.innerHTML='';
+ for(let i=0;i<64;i++){
+  const k=me===1?63-i:i,r=k>>3,c=k%8,q=document.createElement('div');
+  q.className='c'+((r+c)%2?' d':'')+(sel&&sel[0]===r&&sel[1]===c?' sel':'')+(list.some(m=>m.r===r&&m.c===c)?' to':'');
+  const p=B[r][c];if(p){const d=document.createElement('div');d.className='p '+(p.s?'b':'w')+(isDead(r,c)?' dead':'');d.textContent=p.k?'♛':'';q.appendChild(d)}
+  q.onclick=()=>tap(r,c);el.appendChild(q);
+ }
+ $('again').hidden=!over;
+ const name=s=>s?'Qora':'Oq';
+ if(over)$('info').textContent='🏆 '+name(1-turn)+' yutdi!';
+ else if(me!==null)$('info').textContent='Sen: '+name(me)+' · '+(turn===me?'Sening navbating':'Raqib yuryapti')+(turn===me&&mustTake()?' (urish shart!)':'');
+ else if(!peer)$('info').textContent=name(turn)+' navbati'+(mustTake()?' (urish shart!)':'');
+}
+function tap(r,c){
+ if(over||(peer&&(me===null||turn!==me||!conn.open)))return;
+ if(sel){const f=sel;if(play(f[0],f[1],r,c)){if(conn)conn.send([f[0],f[1],r,c]);return}}
+ if(moves(r,c).length){sel=[r,c];draw()}
+}
+const say=t=>$('info').textContent=t,clean=v=>v.toLowerCase().replace(/[^a-z0-9]/g,'');
+function start(side){me=side;$('r1').hidden=$('r2').hidden=$('yes').hidden=$('local').hidden=true;init()}
+function wire(c){
+ conn=c;
+ c.on('data',d=>{
+  if(Array.isArray(d)){if(me!==null&&turn!==me)play(...d);return}
+  if(d==='new'){if(me!==null)init();return}
+  if(d==='go')return start(0);
+  if(d&&d.ask&&me===null){say(String(d.ask).slice(0,14)+' seni o‘yinga chaqiryapti!');$('yes').hidden=false;$('yes').onclick=()=>{if(!c.open)return;c.send('go');start(1)}}
+ });
+ c.on('close',()=>{if(conn!==c)return;$('yes').hidden=true;if(me!==null){over=true;say('Raqib chiqib ketdi. Sahifani yangila.')}else{conn=null;say('Ulanish uzildi.')}});
+}
+let tries=0;
+const saved=()=>{try{return localStorage.getItem('joxaShashka')||''}catch(e){return''}};
+addEventListener('pagehide',()=>{if(peer)peer.destroy()});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+$('change').onclick=()=>{try{localStorage.removeItem('joxaShashka')}catch(e){}location.reload()};
+$('login').onclick=()=>{
+ const n=clean($('name').value);if(n.length<3)return say('Username kamida 3 ta harf yoki raqam');
+ if(typeof Peer==='undefined')return say('Onlayn o‘yin faqat saytdagi havolada ishlaydi.');
+ if(peer)peer.destroy();say('Kirilyapti...');$('local').hidden=true;
+ peer=new Peer('joxashashka-u-'+n);
+ peer.on('error',e=>{if(e.type==='unavailable-id'&&saved()===n&&tries<12){tries++;say('Kirilyapti, biroz kut...');setTimeout(()=>$('login').onclick(),5000);return}say(e.type==='unavailable-id'?'Bu username band, boshqasini yoz':e.type==='peer-unavailable'?'Do‘sting topilmadi. U o‘yinga kirib tursin.':'Ulanib bo‘lmadi. Sahifani yangila.')});
+ peer.on('open',()=>{try{localStorage.setItem('joxaShashka',n)}catch(e){}tries=0;say('Sen: '+n+'. Do‘stingni chaqir yoki kutib tur.');$('r1').hidden=true;$('r2').hidden=false});
+ peer.on('connection',c=>{if(conn&&conn.open)return c.on('open',()=>c.close());wire(c)});
+ $('call').onclick=()=>{const f=clean($('friend').value);if(!f||f===n)return say('Do‘stingning username’ini yoz');
+  if(conn){const old=conn;conn=null;old.close()}
+  say(f+' javobini kutyapmiz...');wire(peer.connect('joxashashka-u-'+f,{reliable:true}));conn.on('open',()=>conn.send({ask:n}))};
+};
+$('local').onclick=()=>{$('r1').hidden=$('local').hidden=true;init()};
+$('again').onclick=()=>{init();if(conn&&conn.open)conn.send('new')};
+init();
+if(saved()){$('name').value=saved();$('login').onclick()}
+</script>
+</body>
+</html>
